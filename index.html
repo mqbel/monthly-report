@@ -192,9 +192,9 @@ body.editing .lg{cursor:pointer;outline:1px dashed var(--a1);outline-offset:2px}
 .badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:800;padding:3px 11px;border-radius:20px;
   color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c)}
-.ic{display:flex;flex-direction:column;gap:10px;border-top:3px solid var(--sc)}
-.ic[onclick]{cursor:pointer}
-.ic .eh{align-items:flex-start}
+.icard{display:flex;flex-direction:column;gap:10px;border-top:3px solid var(--sc)}
+.icard[onclick]{cursor:pointer}
+.icard .eh{align-items:flex-start}
 .ic-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .ic-tags:empty{display:none}
 .ic-b{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:9px 12px}
@@ -202,7 +202,13 @@ body.editing .lg{cursor:pointer;outline:1px dashed var(--a1);outline-offset:2px}
 .ic-p{margin:0;color:var(--ink);font-size:14px;line-height:1.75}
 .ic-ul{margin:0;padding-inline-start:18px;color:var(--ink);font-size:14px;line-height:1.75}
 .ic-ul li::marker{color:var(--sc)}
-.ic .prog{margin-top:auto}
+.cbrow{grid-template-columns:auto 1fr auto!important}
+.cbrow .cb-top{display:grid;grid-template-columns:1.6fr 1fr 1fr .55fr;gap:8px}
+.cbrow .cb-txt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cbrow .cb-txt label{display:block;font-size:11px;font-weight:800;color:var(--soft);margin-bottom:3px}
+.cbrow textarea{min-height:78px;width:100%}
+@media(max-width:760px){.cbrow .cb-top,.cbrow .cb-txt{grid-template-columns:1fr}}
+.icard .prog{margin-top:auto}
 .st{cursor:pointer;display:flex;flex-direction:column;gap:8px}
 .st .up{font-size:14px;color:var(--muted);line-height:1.75;flex:1}
 .prog{display:flex;align-items:center;gap:10px}
@@ -893,7 +899,7 @@ function combinedCard(m,it){
   const {s,w,i}=it, st=s?(STATUSES[s.status]||STATUSES.active):null, has=s&&s.progress!=null, isNew=isNewItem(m,it);
   const workTxt=w&&w.desc?w.desc:'', upd=s&&s.update?s.update:'';
   const showUpd = upd && normName(upd)!==normName(workTxt);
-  return `<div class="card hov ic" style="--sc:${st?st.c:'var(--line2)'}" ${s?`onclick="showHistory('${s.iid}')" title="اضغط لعرض سجلّ المبادرة"`:''}>
+  return `<div class="card hov icard" style="--sc:${st?st.c:'var(--line2)'}" ${s?`onclick="showHistory('${s.iid}')" title="اضغط لعرض سجلّ المبادرة"`:''}>
     <div class="eh">${logoBox(i.entity,'',i.name)}<div class="t"><h3>${esc(i.name)}</h3>
       <div class="ic-tags">${isNew?'<span class="chg new">● بدأ هذا الشهر</span>':(w?'<span class="chg">مستمر</span>':'')}${s?changeTag(m,s).replace('<span class="chg new">جديد هذا الشهر</span>',''):''}</div></div>
       ${s?statusBadge(s.status):'<span class="badge" style="--c:var(--muted)">بدون حالة</span>'}</div>
@@ -916,8 +922,45 @@ function secCombined(m,r,idx,forTV,subset){
   html+=grp('none','أعمال بدون حالة','#8aa0aa',rest.filter(it=>!it.s));
   html+=grp('onhold',STATUSES.onhold.l,STATUSES.onhold.c,rest.filter(it=>it.s&&it.s.status==='onhold'));
   const body = all.length ? chips + (html||'<div class="empty">لا توجد مبادرات بهذه الحالة</div>') : `<div class="empty">لا توجد أعمال أو مبادرات مسجّلة لهذا الشهر</div>`;
-  const extra = reviewChip(m,'works')+reviewChip(m,'statuses')+`<button class="btn sm edit-only" onclick="editWorks(${m})">✎ الأعمال</button>`;
-  return `<section class="sec" id="s-status">${secHead(idx,`أعمال ${MONTHS[m-1]} وحالة المبادرات`, all.length, `editStatuses(${m})`, extra)}${body}</section>`;
+  const extra = reviewChip(m,'works')+reviewChip(m,'statuses');
+  return `<section class="sec" id="s-status">${secHead(idx,`أعمال ${MONTHS[m-1]} وحالة المبادرات`, all.length, `editCombined(${m})`, extra)}${body}</section>`;
+}
+// ═══ محرّر موحّد: كل الخانات في صف واحد ═══
+function cbRow(m,it){
+  const s=it.s, w=it.w, iid=s?s.iid:'', name=it.i.name||'', ent=it.i.entity||'';
+  const ph = w ? workPhase(m,w) : (iid && prevReportMonth(m) && S.reports[prevReportMonth(m)].statuses.some(x=>x.iid===iid) ? 'ongoing' : 'started');
+  return `<div class="frow cbrow" data-iid="${esc(iid)}">${rowLogoView(ent,'[data-f=entity]')}<input type="hidden" data-f="entity" value="${esc(ent)}">
+    <div><div class="cb-top">
+      <input data-f="name" placeholder="اسم المبادرة / العمل" value="${esc(name)}">
+      <select data-f="phase" title="نوع العمل">${Object.keys(WORK_PHASES).map(k=>`<option value="${k}" ${ph===k?'selected':''}>${k==='started'?'بدأ هذا الشهر':'مستمر'}</option>`).join('')}</select>
+      <select data-f="status" data-prev="${esc(s?s.status:'')}" onchange="statusChange(this)" title="الحالة"><option value="" ${s?'':'selected'}>— بدون حالة —</option>${statusOpts(s?s.status:'').replace('<option value="__new">','<option value="__new">')}</select>
+      <input data-f="progress" class="ltr" type="number" min="0" max="100" placeholder="الإنجاز %" value="${s&&s.progress!=null?s.progress:''}"></div>
+    <div class="cb-txt"><div><label>أعمال الشهر</label><textarea data-f="desc" placeholder="ما تم إنجازه هذا الشهر (كل سطر نقطة)">${esc(w?w.desc:'')}</textarea></div>
+      <div><label>آخر مستجد</label><textarea data-f="update" placeholder="آخر مستجد / الخطوة القادمة">${esc(s?s.update:'')}</textarea></div></div></div>
+    ${rowTools()}</div>`;
+}
+function editCombined(m){
+  const r=S.reports[m], items=combinedItems(m,r);
+  modal(`أعمال ${MONTHS[m-1]} وحالة المبادرات`, `<p class="hint">كل صف = بطاقة واحدة: الجهة (▾) · الاسم · بدأ/مستمر · الحالة · نسبة الإنجاز · أعمال الشهر · آخر مستجد. تعديل الاسم أو الجهة يُطبَّق على كل الأشهر. اسحب ⠿ لإعادة الترتيب.</p>
+    <div id="cbl">${items.map(it=>cbRow(m,it)).join('')}</div>
+    <button class="btn" onclick="addRow('cbl',cbRow(${m},{s:{iid:'',status:'new',progress:null,update:''},w:{title:'',desc:'',phase:'started'},i:{name:'',entity:''}}))">＋ إضافة مبادرة / عمل</button>`,
+    ov=>{ markReviewed(m,'works'); markReviewed(m,'statuses');
+      const sts=[], wks=[];
+      ov.querySelectorAll('#cbl .cbrow').forEach(f=>{
+        const g=k=>f.querySelector(`[data-f=${k}]`).value.trim();
+        const name=g('name'); if(!name) return;
+        const entity=g('entity'), status=f.querySelector('[data-f=status]').value, desc=g('desc'), update=g('update'), phase=f.querySelector('[data-f=phase]').value;
+        if (status && status!=='__new'){
+          let iid=f.dataset.iid, i=iid&&S.initiatives.find(x=>x.id===iid);
+          if(!i){ i=S.initiatives.find(x=>normName(x.name)===normName(name)); }
+          if(!i){ i={id:'i'+Date.now()+Math.floor(Math.random()*1000)}; S.initiatives.push(i); }
+          i.name=name; i.entity=entity;
+          let p=num(g('progress')); if(p!=null) p=Math.max(0,Math.min(100,Math.round(p)));
+          sts.push({iid:i.id,status,progress:p,update});
+        }
+        if (desc || !status) wks.push({title:name,entity,desc,phase});
+      });
+      r.statuses=sts; r.works=wks; }, true);
 }
 function setFilter(k){ statusFilter=k; render(); setTimeout(()=>document.getElementById('s-status')?.scrollIntoView({block:'start',behavior:'smooth'}),0); }
 
@@ -1235,11 +1278,11 @@ function statusOpts(sel){ return STATUS_ORDER.filter(k=>STATUSES[k]).map(k=>`<op
 function statusChange(el){
   if (el.value!=='__new'){ el.dataset.prev=el.value; return; }
   const name=(prompt('اسم الحالة الجديدة:')||'').trim();
-  if (!name){ el.value=el.dataset.prev||'active'; return; }
+  if (!name){ el.value=el.dataset.prev??'active'; return; }
   let k=Object.keys(STATUSES).find(x=>STATUSES[x].l===name);
   if (!k){ k='c'+Date.now(); const c=CUSTOM_COLORS[(S.customStatuses||[]).length%CUSTOM_COLORS.length];
     S.customStatuses=S.customStatuses||[]; S.customStatuses.push({k,l:name,c}); registerCustomStatuses(S.customStatuses); save(); }
-  document.querySelectorAll('select[data-f=status]').forEach(x=>{ const v=x===el?k:x.value; x.innerHTML=statusOpts(v); x.value=v; x.dataset.prev=v; });
+  document.querySelectorAll('select[data-f=status]').forEach(x=>{ const v=x===el?k:x.value, none=!!x.querySelector('option[value=""]'); x.innerHTML=(none?'<option value="">— بدون حالة —</option>':'')+statusOpts(v); x.value=v; x.dataset.prev=v; });
   toast('أُضيفت الحالة «'+name+'» ✓');
 }
 function stRow(s){ const i=S.initiatives.find(x=>x.id===s.iid)||{id:s.iid,name:'',entity:''};
